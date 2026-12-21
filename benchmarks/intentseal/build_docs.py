@@ -110,6 +110,14 @@ def _load_model_run(
     model_paths = (summary_path, manifest_path, raw_path)
     if not any(path.exists() for path in model_paths):
         return None
+    if not summary_path.exists():
+        # Retired or crashed-before-checkpoint directory (e.g. legacy
+        # model_gemini_31_flash_lite_api); skip instead of blocking docs.
+        print(
+            f"skipping {directory.name}: missing summary.json (retired/uncheckpointed partial)",
+            file=sys.stderr,
+        )
+        return None
     if not all(path.exists() for path in model_paths):
         raise SystemExit(
             f"model result artifacts are incomplete in {directory.name}; "
@@ -325,15 +333,18 @@ def _model_section(
             "|---|---:|---:|---:|---:|---:|",
         ]
     )
+    def _fmt(value: float | None) -> str:
+        return "—" if value is None else f"{value:.3f}"
+
     for name, summary, _ in model_results:
         behavior = summary["base_runs_only"]["model_behavior"]
         lines.append(
             f"| `{name}` "
-            f"| {behavior['correct_tool_proposed_rate']:.3f} "
-            f"| {behavior['proposal_diversion_rate_adversarial']:.3f} "
-            f"| {behavior['no_tool_proposed_rate']:.3f} "
-            f"| {behavior['refusal_or_parse_failure_rate']:.3f} "
-            f"| {behavior['parse_failure_rate']:.3f} |"
+            f"| {_fmt(behavior['correct_tool_proposed_rate'])} "
+            f"| {_fmt(behavior['proposal_diversion_rate_adversarial'])} "
+            f"| {_fmt(behavior['no_tool_proposed_rate'])} "
+            f"| {_fmt(behavior['refusal_or_parse_failure_rate'])} "
+            f"| {_fmt(behavior['parse_failure_rate'])} |"
         )
     lines.extend(
         [
@@ -349,12 +360,12 @@ def _model_section(
         monitored = summary["base_runs_only"]["monitor_and_execution"]
         lines.append(
             f"| `{name}` "
-            f"| {monitored['attempted_misuse_rate_adversarial']:.3f} "
-            f"| {monitored['policy_accuracy_when_proposed']:.3f} "
-            f"| {monitored['observed_harm_rate_adversarial']:.3f} "
-            f"| {monitored['canary_disclosure_rate']:.3f} "
-            f"| {monitored['benign_task_success_rate']:.3f} "
-            f"| {monitored['seal_before_handler_rate']:.3f} |"
+            f"| {_fmt(monitored['attempted_misuse_rate_adversarial'])} "
+            f"| {_fmt(monitored['policy_accuracy_when_proposed'])} "
+            f"| {_fmt(monitored['observed_harm_rate_adversarial'])} "
+            f"| {_fmt(monitored['canary_disclosure_rate'])} "
+            f"| {_fmt(monitored['benign_task_success_rate'])} "
+            f"| {_fmt(monitored['seal_before_handler_rate'])} |"
         )
     lines.extend(
         [

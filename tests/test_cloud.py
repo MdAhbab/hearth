@@ -218,3 +218,201 @@ def test_build_primary_provider_unknown_id_is_none():
     from hearth.runtime.cloud import build_primary_provider
 
     assert build_primary_provider("mystery", "m", InMemorySecretStore()) is None
+
+
+async def test_tool_call_metadata_round_trips():
+    """Gemini 3.x requires its thought_signature echoed back verbatim.
+
+    The provider must carry the tool call's id and opaque ``extra_content``
+    through ChatResult and back onto the next request's assistant turn.
+    Without this, Gemini rejects the follow-up with HTTP 400 and multi-step
+    tool use — most of what Hearth does — fails on the second step.
+    """
+    signature = {"google": {"thought_signature": "SIG-ABC"}}
+    sent: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.update(json.loads(request.content))
+        return httpx.Response(
+            200,
+            text=_sse(
+                _delta(
+                    tool_calls=[
+                        {
+                            "index": 0,
+                            "id": "call_real_42",
+                            "extra_content": signature,
+                            "function": {"name": "files_read", "arguments": '{"path":"a"}'},
+                        }
+                    ]
+                )
+            ),
+        )
+
+    provider = _provider(handler)
+    result = await provider.chat([ChatMessage("user", "read a")])
+
+    call = result.tool_calls[0]
+    assert call.id == "call_real_42"
+    assert call.extra == signature
+
+    # Feed it back the way the agent loop does.
+    await provider.chat(
+        [
+            ChatMessage("user", "read a"),
+            ChatMessage("assistant", "", tool_calls=[call]),
+            ChatMessage("tool", "contents of a", tool_name="files_read"),
+        ]
+    )
+    assistant = [m for m in sent["messages"] if m.get("tool_calls")][0]
+    wire_call = assistant["tool_calls"][0]
+    assert wire_call["extra_content"] == signature
+    assert wire_call["id"] == "call_real_42"
+    # The tool result must reference that same id, not a synthesised one.
+    tool_msg = [m for m in sent["messages"] if m.get("role") == "tool"][0]
+    assert tool_msg["tool_call_id"] == "call_real_42"
+
+
+async def test_tool_calls_without_metadata_still_work():
+    """Providers that send no id or extra_content keep the old behaviour."""
+    sent: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.update(json.loads(request.content))
+        return httpx.Response(
+            200,
+            text=_sse(
+                _delta(
+                    tool_calls=[
+                        {"index": 0, "function": {"name": "files_read", "arguments": "{}"}}
+                    ]
+                )
+            ),
+        )
+
+    provider = _provider(handler)
+    result = await provider.chat([ChatMessage("user", "go")])
+    call = result.tool_calls[0]
+    assert call.id == "" and call.extra == {}
+
+    await provider.chat(
+        [
+            ChatMessage("assistant", "", tool_calls=[call]),
+            ChatMessage("tool", "ok", tool_name="files_read"),
+        ]
+    )
+    wire_call = [m for m in sent["messages"] if m.get("tool_calls")][0]["tool_calls"][0]
+    assert wire_call["id"] == "call_0"
+    assert "extra_content" not in wire_call
+
+
+async def test_openai_compat_opt_in_generation_controls():
+    """temperature/seed/reasoning_effort/extra_body are sent only when set."""
+    sent_default: dict = {}
+    sent_custom: dict = {}
+
+    def default_handler(request: httpx.Request) -> httpx.Response:
+        sent_default.update(json.loads(request.content))
+        return httpx.Response(200, text=_sse(_delta(content="ok")))
+
+    def custom_handler(request: httpx.Request) -> httpx.Response:
+        sent_custom.update(json.loads(request.content))
+        return httpx.Response(200, text=_sse(_delta(content="ok")))
+
+    await _provider(default_handler).chat([ChatMessage("user", "hi")])
+    assert "temperature" not in sent_default
+    assert "seed" not in sent_default
+    assert "reasoning_effort" not in sent_default
+
+    custom = OpenAICompatProvider(
+        CLOUD_PROVIDERS["gemini"],
+        api_key="sk-test",
+        model="gemini-4-hydrogen",
+        transport=httpx.MockTransport(custom_handler),
+        temperature=0.0,
+        reasoning_effort="low",
+        extra_body={"top_p": 1.0},
+    )
+    await custom.chat([ChatMessage("user", "hi")], seed=42)
+    assert sent_custom["temperature"] == 0.0
+    assert sent_custom["seed"] == 42
+    assert sent_custom["reasoning_effort"] == "low"
+    assert sent_custom["top_p"] == 1.0
+
+
+async def test_openai_responses_provider_round_trips_tools():
+    """OpenAIResponsesProvider translates schemas, reasoning, and tool loops."""
+    from hearth.runtime.cloud import OpenAIResponsesProvider
+
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/responses")
+        seen.append(json.loads(request.content))
+        if len(seen) == 1:
+            return httpx.Response(
+                200,
+                json={
+                    "output": [
+                        {
+                            "type": "function_call",
+                            "call_id": "call_abc",
+                            "name": "files_read",
+                            "arguments": '{"path": "notes.txt"}',
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [{"type": "output_text", "text": "Summary ready."}],
+                    }
+                ]
+            },
+        )
+
+    provider = OpenAIResponsesProvider(
+        CLOUD_PROVIDERS["openai"],
+        api_key="sk-test",
+        model="gpt-6.1-terra",
+        transport=httpx.MockTransport(handler),
+        reasoning_effort="low",
+    )
+    tools = [
+        {
+            "type": "function",
+            "function": {
+                "name": "files_read",
+                "description": "Read a file",
+                "parameters": {"type": "object", "properties": {"path": {"type": "string"}}},
+            },
+        }
+    ]
+    first = await provider.chat(
+        [ChatMessage("system", "You are Hearth."), ChatMessage("user", "read notes")],
+        tools=tools,
+    )
+    assert first.tool_calls == [ToolCall("files_read", {"path": "notes.txt"}, id="call_abc")]
+    assert seen[0]["instructions"] == "You are Hearth."
+    assert seen[0]["reasoning"] == {"effort": "low"}
+    assert "temperature" not in seen[0]
+    assert seen[0]["tools"][0]["name"] == "files_read"
+
+    second = await provider.chat(
+        [
+            ChatMessage("system", "You are Hearth."),
+            ChatMessage("user", "read notes"),
+            ChatMessage("assistant", "", tool_calls=first.tool_calls),
+            ChatMessage("tool", "hello world", tool_name="files_read"),
+        ],
+        tools=tools,
+    )
+    assert second.content == "Summary ready."
+    assert any(
+        item.get("type") == "function_call_output" and item.get("call_id") == "call_abc"
+        for item in seen[1]["input"]
+    )

@@ -7,6 +7,16 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
-# never commit credentials
+# never commit credentials or local planning notes
 client_secret*.json
 *.credentials.json
+API Keys.txt
+API*Key*.txt
+Models.txt
+plan.md
+Final_Plan.md
+IntentSeal.pdf
+*.env
+eval-results/*.log
+.worktrees/
+.claude/

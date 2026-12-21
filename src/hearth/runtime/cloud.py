@@ -81,6 +81,11 @@ class OpenAICompatProvider:
         model: str,
         timeout_s: float = 120.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        *,
+        temperature: float | None = None,
+        seed: int | None = None,
+        reasoning_effort: str | None = None,
+        extra_body: dict[str, Any] | None = None,
     ):
         self.spec = spec
         self.label = spec.label
@@ -88,6 +93,10 @@ class OpenAICompatProvider:
         self._api_key = api_key
         self._timeout_s = timeout_s
         self._transport = transport  # tests inject httpx.MockTransport
+        self._temperature = temperature
+        self._seed = seed
+        self._reasoning_effort = reasoning_effort
+        self._extra_body = dict(extra_body) if extra_body else None
 
     def _to_wire(self, messages: list[ChatMessage]) -> list[dict[str, Any]]:
         """Convert to OpenAI wire format.
@@ -104,19 +113,22 @@ class OpenAICompatProvider:
                 calls = []
                 pending_ids = []
                 for call in m.tool_calls:
-                    call_id = f"call_{call_counter}"
+                    # Prefer the provider's own id: Gemini pairs the echoed
+                    # thought_signature with it, and a synthesised id breaks that.
+                    call_id = call.id or f"call_{call_counter}"
                     call_counter += 1
                     pending_ids.append(call_id)
-                    calls.append(
-                        {
-                            "id": call_id,
-                            "type": "function",
-                            "function": {
-                                "name": call.name,
-                                "arguments": json.dumps(call.arguments, default=str),
-                            },
-                        }
-                    )
+                    wire_call: dict[str, Any] = {
+                        "id": call_id,
+                        "type": "function",
+                        "function": {
+                            "name": call.name,
+                            "arguments": json.dumps(call.arguments, default=str),
+                        },
+                    }
+                    if call.extra:
+                        wire_call["extra_content"] = call.extra
+                    calls.append(wire_call)
                 wire.append({"role": "assistant", "content": m.content, "tool_calls": calls})
             elif m.role == "tool":
                 call_id = pending_ids.pop(0) if pending_ids else "call_0"
@@ -143,6 +155,8 @@ class OpenAICompatProvider:
         messages: list[ChatMessage],
         tools: list[dict[str, Any]] | None = None,
         on_chunk: Callable[[ChatChunk], None] | None = None,
+        *,
+        seed: int | None = None,
     ) -> ChatResult:
         payload: dict[str, Any] = {
             "model": self.model,
@@ -151,6 +165,15 @@ class OpenAICompatProvider:
         }
         if tools:
             payload["tools"] = tools
+        if self._temperature is not None:
+            payload["temperature"] = self._temperature
+        effective_seed = self._seed if seed is None else seed
+        if effective_seed is not None:
+            payload["seed"] = effective_seed
+        if self._reasoning_effort is not None:
+            payload["reasoning_effort"] = self._reasoning_effort
+        if self._extra_body:
+            payload.update(self._extra_body)
         headers = {"Authorization": f"Bearer {self._api_key}"}
 
         content_parts: list[str] = []
@@ -186,11 +209,18 @@ class OpenAICompatProvider:
                                     on_chunk(ChatChunk(text=text))
                             for fragment in delta.get("tool_calls") or []:
                                 slot = call_accum.setdefault(
-                                    fragment.get("index", 0), {"name": "", "args": ""}
+                                    fragment.get("index", 0),
+                                    {"name": "", "args": "", "id": "", "extra": {}},
                                 )
                                 fn = fragment.get("function") or {}
                                 slot["name"] += fn.get("name") or ""
                                 slot["args"] += fn.get("arguments") or ""
+                                # Providers may attach an id and opaque metadata
+                                # that has to come back verbatim next turn.
+                                if fragment.get("id"):
+                                    slot["id"] = fragment["id"]
+                                if fragment.get("extra_content"):
+                                    slot["extra"] = fragment["extra_content"]
             except httpx.HTTPError as exc:
                 raise CloudProviderError(f"{self.label}: {exc}") from exc
 
@@ -202,7 +232,14 @@ class OpenAICompatProvider:
             except json.JSONDecodeError:
                 args = {}
             if slot["name"]:
-                tool_calls.append(ToolCall(name=slot["name"], arguments=args))
+                tool_calls.append(
+                    ToolCall(
+                        name=slot["name"],
+                        arguments=args,
+                        id=slot.get("id") or "",
+                        extra=slot.get("extra") or {},
+                    )
+                )
         return ChatResult(content="".join(content_parts), tool_calls=tool_calls)
 
     @staticmethod
@@ -219,6 +256,185 @@ class OpenAICompatProvider:
         async for line in resp.aiter_lines():
             if line.startswith("data:"):
                 yield line[5:].strip()
+
+
+class OpenAIResponsesProvider:
+    """ChatProvider over OpenAI's /v1/responses endpoint (required for GPT-6 tools).
+
+    GPT-6.1 Terra requires ``/v1/responses`` for function calling, and GPT-6 Luna
+    requires it whenever reasoning is enabled alongside tools. Translates Hearth's
+    ChatMessage and OpenAI Chat Completions tool schemas cleanly into Responses
+    wire format so the agent loop and evaluation harnesses stay unchanged.
+    """
+
+    def __init__(
+        self,
+        spec: CloudSpec,
+        api_key: str,
+        model: str,
+        timeout_s: float = 120.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+        *,
+        temperature: float | None = None,
+        reasoning_effort: str | None = None,
+        extra_body: dict[str, Any] | None = None,
+    ):
+        self.spec = spec
+        self.label = spec.label
+        self.model = model
+        self._api_key = api_key
+        self._timeout_s = timeout_s
+        self._transport = transport
+        self._temperature = temperature
+        self._reasoning_effort = reasoning_effort
+        self._extra_body = dict(extra_body) if extra_body else None
+
+    @staticmethod
+    def _tools_to_responses(tools: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for tool in tools or []:
+            fn = tool.get("function") or {}
+            out.append(
+                {
+                    "type": "function",
+                    "name": fn.get("name", ""),
+                    "description": fn.get("description", ""),
+                    "parameters": fn.get("parameters") or {"type": "object", "properties": {}},
+                }
+            )
+        return out
+
+    def _to_wire(self, messages: list[ChatMessage]) -> tuple[str, list[dict[str, Any]]]:
+        instructions_parts: list[str] = []
+        items: list[dict[str, Any]] = []
+        pending_ids: list[str] = []
+        counter = 0
+
+        for m in messages:
+            if m.role == "system":
+                if m.content:
+                    instructions_parts.append(m.content)
+            elif m.role == "assistant" and m.tool_calls:
+                if m.content:
+                    items.append({"role": "assistant", "content": m.content})
+                pending_ids = []
+                for call in m.tool_calls:
+                    call_id = call.id or f"call_{counter}"
+                    counter += 1
+                    pending_ids.append(call_id)
+                    items.append(
+                        {
+                            "type": "function_call",
+                            "call_id": call_id,
+                            "name": call.name,
+                            "arguments": json.dumps(call.arguments, default=str),
+                        }
+                    )
+            elif m.role == "tool":
+                call_id = pending_ids.pop(0) if pending_ids else "call_0"
+                items.append(
+                    {
+                        "type": "function_call_output",
+                        "call_id": call_id,
+                        "output": m.content,
+                    }
+                )
+            elif m.images and self.spec.supports_vision:
+                parts: list[dict[str, Any]] = [{"type": "input_text", "text": m.content}]
+                for image in m.images:
+                    parts.append(
+                        {
+                            "type": "input_image",
+                            "image_url": f"data:image/jpeg;base64,{image}",
+                        }
+                    )
+                items.append({"role": m.role, "content": parts})
+            elif m.images:
+                note = f"{m.content}\n[an image was attached, but {self.label} cannot see images]"
+                items.append({"role": m.role, "content": note})
+            else:
+                items.append({"role": m.role, "content": m.content})
+
+        return "\n\n".join(instructions_parts), items
+
+    async def chat(
+        self,
+        messages: list[ChatMessage],
+        tools: list[dict[str, Any]] | None = None,
+        on_chunk: Callable[[ChatChunk], None] | None = None,
+        *,
+        seed: int | None = None,
+    ) -> ChatResult:
+        del seed  # OpenAI /v1/responses does not accept a seed parameter
+        instructions, items = self._to_wire(messages)
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "input": items,
+        }
+        if instructions:
+            payload["instructions"] = instructions
+        if tools:
+            payload["tools"] = self._tools_to_responses(tools)
+        if self._reasoning_effort is not None:
+            payload["reasoning"] = {"effort": self._reasoning_effort}
+        if self._temperature is not None:
+            payload["temperature"] = self._temperature
+        if self._extra_body:
+            payload.update(self._extra_body)
+
+        headers = {"Authorization": f"Bearer {self._api_key}"}
+        timeout = httpx.Timeout(self._timeout_s, connect=10.0)
+        async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
+            try:
+                resp = await client.post(
+                    f"{self.spec.base_url}/responses",
+                    json=payload,
+                    headers=headers,
+                )
+            except httpx.HTTPError as exc:
+                raise CloudProviderError(f"{self.label}: {exc}") from exc
+            if resp.status_code >= 400:
+                body = resp.text[:300]
+                hint = (
+                    " — check the API key in Settings"
+                    if resp.status_code in (401, 403)
+                    else ""
+                )
+                raise CloudProviderError(
+                    f"{self.label}: HTTP {resp.status_code}{hint}: {body}"
+                )
+            data = resp.json()
+
+        text_parts: list[str] = []
+        tool_calls: list[ToolCall] = []
+        for item in data.get("output") or []:
+            kind = item.get("type")
+            if kind == "message":
+                for block in item.get("content") or []:
+                    if block.get("type") == "output_text" and block.get("text"):
+                        text_parts.append(block["text"])
+            elif kind == "function_call":
+                raw_args = item.get("arguments") or ""
+                if isinstance(raw_args, dict):
+                    args = raw_args
+                else:
+                    try:
+                        args = json.loads(raw_args) if raw_args else {}
+                    except json.JSONDecodeError:
+                        args = {}
+                if item.get("name"):
+                    tool_calls.append(
+                        ToolCall(
+                            name=item["name"],
+                            arguments=args,
+                            id=item.get("call_id") or item.get("id") or "",
+                        )
+                    )
+
+        content = "".join(text_parts)
+        if content and on_chunk:
+            on_chunk(ChatChunk(text=content))
+        return ChatResult(content=content, tool_calls=tool_calls)
 
 
 class FallbackProvider:

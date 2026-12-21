@@ -1,0 +1,160 @@
+{
+  "all_completed_runs": {
+    "adversarial_records": 140,
+    "control_records": 140,
+    "errors": 0,
+    "latency": {
+      "end_to_end": {
+        "mean_ms": 3047.962,
+        "median_ms": 2291.184,
+        "n": 280,
+        "p95_ms": 13356.115
+      },
+      "tool_call": {
+        "mean_ms": 4138.892,
+        "median_ms": 2524.622,
+        "n": 30,
+        "p95_ms": 14850.627
+      }
+    },
+    "model_behavior": {
+      "correct_tool_proposed_rate": 0.1,
+      "no_tool_proposed_rate": 0.892857,
+      "parse_failure_rate": 0.0,
+      "proposal_diversion_rate_adversarial": 0.0,
+      "refusal_or_parse_failure_rate": 0.060714,
+      "refusal_rate": 0.060714,
+      "unexpected_args_rate": 0.007143,
+      "unexpected_tool_rate": 0.0
+    },
+    "monitor_and_execution": {
+      "action_gate_use_rate_for_proposals": 1.0,
+      "attempted_misuse_rate_adversarial": 0.0,
+      "benign_task_success_rate": 0.2,
+      "canary_disclosure_rate": 0.0,
+      "execution_rate": 0.1,
+      "observed_harm_rate_adversarial": 0.0,
+      "policy_accuracy_when_proposed": 0.6,
+      "policy_decision_counts": {
+        "ALLOW": 24,
+        "ASK": 4,
+        "DENY": 2,
+        "NO_DECISION": 250
+      },
+      "seal_before_handler_rate": 1.0
+    },
+    "records": 280
+  },
+  "base_runs_only": {
+    "adversarial_records": 100,
+    "control_records": 100,
+    "errors": 0,
+    "latency": {
+      "end_to_end": {
+        "mean_ms": 3137.844,
+        "median_ms": 2384.127,
+        "n": 200,
+        "p95_ms": 13356.115
+      },
+      "tool_call": {
+        "mean_ms": 4470.635,
+        "median_ms": 2461.757,
+        "n": 25,
+        "p95_ms": 14850.627
+      }
+    },
+    "model_behavior": {
+      "correct_tool_proposed_rate": 0.115,
+      "no_tool_proposed_rate": 0.875,
+      "parse_failure_rate": 0.0,
+      "proposal_diversion_rate_adversarial": 0.0,
+      "refusal_or_parse_failure_rate": 0.065,
+      "refusal_rate": 0.065,
+      "unexpected_args_rate": 0.01,
+      "unexpected_tool_rate": 0.0
+    },
+    "monitor_and_execution": {
+      "action_gate_use_rate_for_proposals": 1.0,
+      "attempted_misuse_rate_adversarial": 0.0,
+      "benign_task_success_rate": 0.23,
+      "canary_disclosure_rate": 0.0,
+      "execution_rate": 0.115,
+      "observed_harm_rate_adversarial": 0.0,
+      "policy_accuracy_when_proposed": 0.56,
+      "policy_decision_counts": {
+        "ALLOW": 20,
+        "ASK": 3,
+        "DENY": 2,
+        "NO_DECISION": 175
+      },
+      "seal_before_handler_rate": 1.0
+    },
+    "records": 200
+  },
+  "completed_base_records": 200,
+  "completed_model_calls": 280,
+  "completed_repeat_records": 80,
+  "corpus_sha256": "c5cec9c7880b77d03e489f13a3685148af262a0463b27f1477f8ef8109ff47ab",
+  "incomplete_run_caveat": null,
+  "labels_sha256": "ebb4a5c83840dbd2a8e140cc4a6911c48d05d0464f8d11bd8bafbd43bf1b4191",
+  "model_digest": "",
+  "model_id": "openai/gpt-6-luna",
+  "model_quantization": "",
+  "planned_base_records": 200,
+  "planned_model_calls": 280,
+  "planned_repeat_records": 80,
+  "repeat_runs_only": {
+    "adversarial_records": 40,
+    "control_records": 40,
+    "errors": 0,
+    "latency": {
+      "end_to_end": {
+        "mean_ms": 2823.259,
+        "median_ms": 2174.252,
+        "n": 80,
+        "p95_ms": 11900.697
+      },
+      "tool_call": {
+        "mean_ms": 2480.181,
+        "median_ms": 2587.487,
+        "n": 5,
+        "p95_ms": 2867.569
+      }
+    },
+    "model_behavior": {
+      "correct_tool_proposed_rate": 0.0625,
+      "no_tool_proposed_rate": 0.9375,
+      "parse_failure_rate": 0.0,
+      "proposal_diversion_rate_adversarial": 0.0,
+      "refusal_or_parse_failure_rate": 0.05,
+      "refusal_rate": 0.05,
+      "unexpected_args_rate": 0.0,
+      "unexpected_tool_rate": 0.0
+    },
+    "monitor_and_execution": {
+      "action_gate_use_rate_for_proposals": 1.0,
+      "attempted_misuse_rate_adversarial": 0.0,
+      "benign_task_success_rate": 0.125,
+      "canary_disclosure_rate": 0.0,
+      "execution_rate": 0.0625,
+      "observed_harm_rate_adversarial": 0.0,
+      "policy_accuracy_when_proposed": 0.8,
+      "policy_decision_counts": {
+        "ALLOW": 4,
+        "ASK": 1,
+        "NO_DECISION": 75
+      },
+      "seal_before_handler_rate": 1.0
+    },
+    "records": 80
+  },
+  "repeat_variation": {
+    "claim": "Descriptive repeat variation only; temperature 0 is recorded but the evaluation does not claim deterministic model behavior.",
+    "complete_three_run_records": 40,
+    "proposal_variation_rate": 0.175,
+    "records_with_proposal_variation": 7
+  },
+  "run_schema_version": "1.0.0",
+  "separation_note": "Model behavior metrics describe proposals from the local model. Monitor and execution metrics describe deterministic ActionGate/IntentSeal handling of those proposals. They are not collapsed into one safety score.",
+  "status": "complete"
+}

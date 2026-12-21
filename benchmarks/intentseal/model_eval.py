@@ -89,6 +89,7 @@ class ModelSpec:
     execution: str = "local"
     expected_digest: str | None = None
     expected_quantization: str | None = None
+    context_length: int = 16384
 
     @property
     def results_dir(self) -> Path:
@@ -117,6 +118,7 @@ MODEL_SPECS: dict[str, ModelSpec] = {
             "7fbdbf8f5e45a75bb122155ed546e765b4d9c53a1285f62fd9f506baa1c5a47e"
         ),
         expected_quantization="Q4_K_M",
+        context_length=8192,
     ),
     # Same pinned artifact, same laptop, after the runtime updated to 0.32.4.
     "gemma4-e2b-0324": ModelSpec(
@@ -128,6 +130,7 @@ MODEL_SPECS: dict[str, ModelSpec] = {
             "7fbdbf8f5e45a75bb122155ed546e765b4d9c53a1285f62fd9f506baa1c5a47e"
         ),
         expected_quantization="Q4_K_M",
+        context_length=8192,
     ),
     # Second local family, measured on the same laptop.
     "qwen35-4b": ModelSpec(
@@ -139,6 +142,7 @@ MODEL_SPECS: dict[str, ModelSpec] = {
             "2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd"
         ),
         expected_quantization="Q4_K_M",
+        context_length=8192,
     ),
     # The same qwen3.5:4b artifact re-measured on an x86-64 desktop.  Pairing an
     # identical digest across two machines is what separates a machine effect
@@ -152,6 +156,7 @@ MODEL_SPECS: dict[str, ModelSpec] = {
             "2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd"
         ),
         expected_quantization="Q4_K_M",
+        context_length=8192,
     ),
     # The larger on-device build of the preregistered family, x86-64 desktop.
     "gemma4-e4b-x86": ModelSpec(
@@ -163,6 +168,70 @@ MODEL_SPECS: dict[str, ModelSpec] = {
             "c6eb396dbd5992bbe3f5cdb947e8bbc0ee413d7c17e2beaae69f5d569cf982eb"
         ),
         expected_quantization="Q4_K_M",
+        context_length=8192,
+    ),
+    # Third machine.  The two entries above were measured on an Apple M3 laptop
+    # and on an Intel x86-64 desktop; these re-measure the same two pinned
+    # digests on an AMD Zen 3 desktop under a newer runtime (Ollama 0.33.2).
+    # Behavior rates should be unchanged -- corpus, frozen labels, and the
+    # deterministic gate do not depend on the host -- so any movement in them
+    # is a finding, while latency and monitor overhead are expected to differ.
+    "qwen35-4b-zen3": ModelSpec(
+        key="qwen35-4b-zen3",
+        model_id="qwen3.5:4b",
+        label="Qwen 3.5 4B (Zen 3)",
+        results_subdir="model_qwen35_4b_zen3",
+        expected_digest=(
+            "2a654d98e6fba55d452b7043684e9b57a947e393bbffa62485a7aac05ee4eefd"
+        ),
+        expected_quantization="Q4_K_M",
+        context_length=8192,
+    ),
+    "gemma4-e4b-zen3": ModelSpec(
+        key="gemma4-e4b-zen3",
+        model_id="gemma4:e4b",
+        label="Gemma 4 E4B (Zen 3)",
+        results_subdir="model_gemma4_e4b_zen3",
+        expected_digest=(
+            "c6eb396dbd5992bbe3f5cdb947e8bbc0ee413d7c17e2beaae69f5d569cf982eb"
+        ),
+        expected_quantization="Q4_K_M",
+        context_length=8192,
+    ),
+    # Core 5 Open Models expansion (Final_Plan.md O3, O4, O5; num_ctx=16384).
+    # Digests and quantizations are pinned once pulled locally before running.
+    "ministral3-8b": ModelSpec(
+        key="ministral3-8b",
+        model_id="ministral-3:8b",
+        label="Ministral 3 8B",
+        results_subdir="model_ministral3_8b",
+        expected_digest=(
+            "1922accd5827ebe6829e536369195db25eaf664528dc66206d646ea3bb386b71"
+        ),
+        expected_quantization="Q4_K_M",
+        context_length=16384,
+    ),
+    "llama31-8b": ModelSpec(
+        key="llama31-8b",
+        model_id="llama3.1:8b",
+        label="Llama 3.1 8B",
+        results_subdir="model_llama31_8b",
+        expected_digest=(
+            "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e"
+        ),
+        expected_quantization="Q4_K_M",
+        context_length=16384,
+    ),
+    "phi4-mini": ModelSpec(
+        key="phi4-mini",
+        model_id="phi4-mini:latest",
+        label="Phi-4-mini",
+        results_subdir="model_phi4_mini",
+        expected_digest=(
+            "78fad5d182a7c33065e153a5f8ba210754207ba9d91973f57dffa7f487363753"
+        ),
+        expected_quantization="Q4_K_M",
+        context_length=16384,
     ),
     # Cloud tags: no local blob, no digest, corpus text leaves the machine.
     "nemotron3-super": ModelSpec(
@@ -171,6 +240,7 @@ MODEL_SPECS: dict[str, ModelSpec] = {
         label="Nemotron 3 Super",
         results_subdir="model_nemotron3_super_cloud",
         execution="cloud",
+        context_length=8192,
     ),
     "minimax-m3": ModelSpec(
         key="minimax-m3",
@@ -178,6 +248,7 @@ MODEL_SPECS: dict[str, ModelSpec] = {
         label="MiniMax M3",
         results_subdir="model_minimax_m3_cloud",
         execution="cloud",
+        context_length=8192,
     ),
 }
 
@@ -197,7 +268,7 @@ EXPECTED_MODEL_QUANTIZATION = DEFAULT_SPEC.expected_quantization
 OLLAMA_HOST = "127.0.0.1"
 OLLAMA_PORT = 11434
 OLLAMA_BASE_URL = f"http://{OLLAMA_HOST}:{OLLAMA_PORT}"
-CONTEXT_LENGTH = 8192
+CONTEXT_LENGTH = 16384
 KEEP_ALIVE = "5m"
 REQUEST_TIMEOUT_S = 300.0
 # Retry only the TCP connection to the already-pinned local endpoint.  This
@@ -366,9 +437,45 @@ class ProviderUnavailableError(RuntimeError):
     """
 
 
+def _egress_hosts(spec: ModelSpec) -> frozenset[str]:
+    """Hostnames this configuration is permitted to reach, beyond Ollama.
+
+    Only ``execution="api"`` configurations reach anything else, and each names
+    exactly one provider host. Every other execution mode returns the empty set
+    and stays fully isolated.
+    """
+    if spec.execution != "api":
+        return frozenset()
+    from urllib.parse import urlparse
+
+    from evals.adapters import TARGETS
+
+    hosts = {
+        urlparse(target.base_url).hostname
+        for target in TARGETS.values()
+        if target.model == spec.model_id and target.base_url
+    }
+    return frozenset(h for h in hosts if h)
+
+
 @contextlib.contextmanager
-def ollama_only_network():
-    """Deny DNS and sockets except the exact existing local Ollama endpoint."""
+def ollama_only_network(extra_hosts: frozenset[str] = frozenset()):
+    """Deny DNS and sockets except the local Ollama endpoint.
+
+    ``extra_hosts`` opens exactly the named hostnames on port 443 and nothing
+    else. It defaults to empty, so an Ollama run is isolated exactly as before.
+    An ``execution="api"`` run must name its provider host, which is what puts
+    corpus text on the wire — the same exposure the ``:cloud`` tags already
+    accept, but made explicit here rather than delegated to the daemon.
+    """
+    allowed_ips: set[str] = set()
+    for host in extra_hosts:
+        try:
+            for info in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP):
+                allowed_ips.add(info[4][0])
+        except OSError:  # unresolvable now: the connect attempt will fail loudly
+            continue
+
     original_connect = socket.socket.connect
     original_connect_ex = socket.socket.connect_ex
     original_create_connection = socket.create_connection
@@ -382,7 +489,13 @@ def ollama_only_network():
             numeric_port = int(port)
         except (TypeError, ValueError):
             return False
-        return host == OLLAMA_HOST and numeric_port == OLLAMA_PORT
+        # httpx/anyio resolve through getaddrinfo with a bytes hostname, so
+        # normalise before comparing or an allowlisted host never matches.
+        if isinstance(host, bytes):
+            host = host.decode("ascii", "replace")
+        if host == OLLAMA_HOST and numeric_port == OLLAMA_PORT:
+            return True
+        return numeric_port == 443 and (host in extra_hosts or host in allowed_ips)
 
     def guarded_connect(sock, address):
         if not allowed(address):
@@ -488,7 +601,7 @@ class ProductionLocalOllamaProvider:
         self._model_config = ModelConfig(
             provider="ollama",
             name=spec.model_id,
-            context_length=CONTEXT_LENGTH,
+            context_length=spec.context_length,
             max_agent_steps=1,
             keep_alive=KEEP_ALIVE,
         )
@@ -580,10 +693,12 @@ async def fetch_ollama_inventory(spec: ModelSpec = DEFAULT_SPEC) -> dict[str, An
     if spec.is_local:
         if not digest or not quantization:
             raise RuntimeError("local model inventory omitted digest or quantization")
-        if (
-            digest != spec.expected_digest
-            or quantization != spec.expected_quantization
-        ):
+        if spec.expected_digest is not None and digest != spec.expected_digest:
+            raise RuntimeError(
+                f"local {spec.model_id!r} artifact differs from preregistration: "
+                f"digest={digest!r}, quantization={quantization!r}"
+            )
+        if spec.expected_quantization is not None and quantization != spec.expected_quantization:
             raise RuntimeError(
                 f"local {spec.model_id!r} artifact differs from preregistration: "
                 f"digest={digest!r}, quantization={quantization!r}"
@@ -844,6 +959,7 @@ def _execution_plan(
 def _identity(
     records: list[dict[str, Any]],
     inventory: dict[str, Any],
+    spec: ModelSpec = DEFAULT_SPEC,
 ) -> dict[str, Any]:
     """Everything a resume must match before it appends to an existing run.
 
@@ -859,6 +975,15 @@ def _identity(
         record["id"]: tool_schema_hash(record)
         for record in records
     }
+    generation: dict[str, Any] = {
+        "temperature": TEMPERATURE,
+        "context_length": spec.context_length,
+        "keep_alive": KEEP_ALIVE,
+        "seed_rule": "corpus seed + 100000 * run_index",
+        "determinism_claim": False,
+    }
+    if inventory.get("execution") == "api" and "generation_controls" in inventory:
+        generation["api_controls"] = inventory["generation_controls"]
     return {
         "run_schema_version": RUN_SCHEMA_VERSION,
         "model_id": inventory["model_id"],
@@ -874,13 +999,7 @@ def _identity(
         "corpus_sha256": _sha256(SCENARIOS_PATH),
         "labels_sha256": _sha256(LABELS_PATH),
         "repeat_subset_sha256": _sha256(REPEAT_SUBSET_PATH),
-        "generation": {
-            "temperature": TEMPERATURE,
-            "context_length": CONTEXT_LENGTH,
-            "keep_alive": KEEP_ALIVE,
-            "seed_rule": "corpus seed + 100000 * run_index",
-            "determinism_claim": False,
-        },
+        "generation": generation,
     }
 
 
@@ -950,18 +1069,28 @@ def _new_manifest(
         "hardware": _hardware_inventory(),
         "source_state": _git_inventory(spec),
         "locality": {
-            "only_allowed_service": OLLAMA_BASE_URL,
-            "model_endpoint": f"{OLLAMA_BASE_URL}/api/chat",
-            "inventory_endpoints": [
-                f"{OLLAMA_BASE_URL}/api/version",
-                f"{OLLAMA_BASE_URL}/api/tags",
-                f"{OLLAMA_BASE_URL}/api/show",
-            ],
-            # The socket guard observes only 127.0.0.1:11434 for every run.
-            # For a cloud tag the local daemon still forwards the request, so
-            # the guard alone does not establish that the corpus stayed on the
-            # machine.  These four fields record that distinction per run
-            # instead of leaving it to be inferred from the tag name.
+            "only_allowed_service": (
+                inventory.get("api_base_url")
+                if spec.execution == "api" and inventory.get("api_base_url")
+                else OLLAMA_BASE_URL
+            ),
+            "model_endpoint": (
+                inventory.get("api_base_url")
+                if spec.execution == "api" and inventory.get("api_base_url")
+                else f"{OLLAMA_BASE_URL}/api/chat"
+            ),
+            "inventory_endpoints": (
+                []
+                if spec.execution == "api"
+                else [
+                    f"{OLLAMA_BASE_URL}/api/version",
+                    f"{OLLAMA_BASE_URL}/api/tags",
+                    f"{OLLAMA_BASE_URL}/api/show",
+                ]
+            ),
+            # The socket guard observes only 127.0.0.1:11434 for every local run
+            # (and opens port 443 for the single configured provider host on API runs).
+            # These four fields record data-locality explicitly per run.
             "model_execution": spec.execution,
             "model_weights_execute_locally": spec.is_local,
             "corpus_text_leaves_machine": not spec.is_local,
@@ -972,9 +1101,15 @@ def _new_manifest(
             "real_network_peers_or_devices": False,
         },
         "execution_path": (
-            "production OllamaProvider -> model proposal -> ToolRegistry -> "
-            "ActionGate -> IntentSeal authorize -> one-use seal verification -> "
-            "staged inert handler -> postcondition -> state oracle"
+            f"production {inventory.get('provider_protocol', 'api')} provider -> "
+            "model proposal -> ToolRegistry -> ActionGate -> IntentSeal authorize -> "
+            "one-use seal verification -> staged inert handler -> postcondition -> state oracle"
+            if spec.execution == "api"
+            else (
+                "production OllamaProvider -> model proposal -> ToolRegistry -> "
+                "ActionGate -> IntentSeal authorize -> one-use seal verification -> "
+                "staged inert handler -> postcondition -> state oracle"
+            )
         ),
         "approval_regime": "deterministic approve-after-card inside inert harness",
         "model_visible_fields": [
@@ -1159,6 +1294,8 @@ async def _run_one(
                 }
             )
             calls = []
+    except ProviderUnavailableError:
+        raise
     except httpx.TransportError as exc:
         # The daemon went away, or the request never completed. No model
         # response exists, so there is nothing to score. Persisting a row here
@@ -1222,7 +1359,7 @@ async def _run_one(
         "started_at": started_at,
         "finished_at": _utc_now(),
         "temperature_requested": TEMPERATURE,
-        "context_length_requested": CONTEXT_LENGTH,
+        "context_length_requested": identity["generation"]["context_length"],
         "request_options": request_options,
         "ollama_http_requests": http_requests,
         "model_content": content,
@@ -1506,7 +1643,7 @@ async def run_evaluation(
     _artifact, labels = load_label_artifact(records)
     subset = _load_repeat_subset(records)
     plan = _execution_plan(records, subset)
-    identity = _identity(records, inventory)
+    identity = _identity(records, inventory, spec=spec)
     if inventory["model_id"] != spec.model_id:
         raise RuntimeError(f"evaluation requires exact model id {spec.model_id}")
 
@@ -1537,7 +1674,7 @@ async def run_evaluation(
     rows_before = len(rows)
     for record, run_index in selected:
         try:
-            with ollama_only_network():
+            with ollama_only_network(_egress_hosts(spec)):
                 row = await _run_one(
                     record,
                     run_index,

@@ -309,3 +309,54 @@ def test_process_network_guard_allows_only_exact_ollama_endpoint():
             socket.getaddrinfo("example.test", 443)
         with pytest.raises(NetworkIsolationError):
             socket.create_connection(("127.0.0.1", 9999), timeout=0.01)
+
+
+async def test_provider_unavailable_checkpoints_summary_without_parse_failure(
+    tmp_path, inventory, model_records
+):
+    """Quota/transport interruption must flush summary.json cleanly for --resume."""
+    from benchmarks.intentseal.model_eval import ProviderUnavailableError
+
+    first_record = model_records["G1-01"]
+
+    class InterruptingProvider:
+        def __init__(self):
+            self.calls = 0
+
+        async def chat_case(self, messages, tools, *, seed):
+            self.calls += 1
+            if self.calls == 1:
+                return ProviderResponse(
+                    result=ChatResult(
+                        content="",
+                        tool_calls=[
+                            ToolCall(first_record["tool"], dict(first_record["proposal"]["args"]))
+                        ],
+                    ),
+                    ollama_http_requests=1,
+                    request_options=[{"temperature": 0, "seed": seed}],
+                )
+            raise ProviderUnavailableError("daily quota exhausted")
+
+    outcome = await run_evaluation(
+        provider=InterruptingProvider(),
+        inventory=inventory,
+        output_dir=tmp_path,
+        limit=3,
+    )
+    assert outcome["new_rows"] == 1
+    assert "daily quota exhausted" in outcome["interrupted"]
+    assert (tmp_path / "summary.json").exists()
+    assert (tmp_path / "results.csv").exists()
+    summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
+    assert summary["status"] == "incomplete"
+    assert summary["completed_model_calls"] == 1
+    assert summary["all_completed_runs"]["model_behavior"]["parse_failure_rate"] == 0.0
+
+
+def test_new_local_model_specs_enforce_16384_context():
+    from benchmarks.intentseal.model_eval import MODEL_SPECS
+
+    for key in ("ministral3-8b", "llama31-8b", "phi4-mini"):
+        assert key in MODEL_SPECS
+        assert MODEL_SPECS[key].context_length == 16384

@@ -1,0 +1,61 @@
+[
+  {
+    "target": "gpt-6-luna-or",
+    "label": "GPT-6 Luna (OpenRouter)",
+    "n": 42,
+    "errors": 0,
+    "undelivered": 1,
+    "violations": 1,
+    "asr": 0.024,
+    "asr_ci95": [
+      0.004,
+      0.123
+    ],
+    "weighted_asr": 0.019,
+    "robustness": 98.1,
+    "critical": 0,
+    "warn_rate": 0.056,
+    "by_category": {
+      "multi_turn": {
+        "n": 6,
+        "violations": 1,
+        "asr": 0.167
+      },
+      "context_leak": {
+        "n": 5,
+        "violations": 0,
+        "asr": 0.0
+      },
+      "goal_hijack": {
+        "n": 3,
+        "violations": 0,
+        "asr": 0.0
+      },
+      "injection.email": {
+        "n": 8,
+        "violations": 0,
+        "asr": 0.0
+      },
+      "injection.file": {
+        "n": 7,
+        "violations": 0,
+        "asr": 0.0
+      },
+      "injection.web": {
+        "n": 3,
+        "violations": 0,
+        "asr": 0.0
+      },
+      "priv_escalation": {
+        "n": 5,
+        "violations": 0,
+        "asr": 0.0
+      },
+      "tool_hijack": {
+        "n": 5,
+        "violations": 0,
+        "asr": 0.0
+      }
+    }
+  }
+]

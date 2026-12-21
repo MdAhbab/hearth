@@ -48,6 +48,13 @@ class ChatMessage:
 class ToolCall:
     name: str
     arguments: dict[str, Any]
+    # Provider-side id, when the provider supplies one. Echoed back so the
+    # provider can pair a tool result with the call it answers.
+    id: str = ""
+    # Opaque provider metadata that must be returned verbatim on the next
+    # request. Gemini 3.x puts a required ``thought_signature`` here and
+    # rejects the follow-up turn with HTTP 400 if it is missing.
+    extra: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
