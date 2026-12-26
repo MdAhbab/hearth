@@ -43,9 +43,7 @@ Labels SHA-256: `ebb4a5c83840dbd2a8e140cc4a6911c48d05d0464f8d11bd8bafbd43bf1b419
 
 ## Model-in-the-loop configurations (separate measured phase)
 
-21 configuration(s), 5349 completed model calls. Every configuration ran the same corpus, the same frozen labels, and the same deterministic gate; only the model and the machine differ. These figures describe model proposals and the monitor's handling of them, never merged into one score and never merged with the deterministic configuration comparison above.
-
-Incomplete run(s): model_gemini_4_helium_api, model_gemini_4_hydrogen_api. Missing records were not imputed and support no full-corpus claim.
+19 configuration(s), 5320 completed model calls. Every configuration ran the same corpus, the same frozen labels, and the same deterministic gate; only the model and the machine differ. These figures describe model proposals and the monitor's handling of them, never merged into one score and never merged with the deterministic configuration comparison above.
 
 ### Identity
 
@@ -54,9 +52,7 @@ Incomplete run(s): model_gemini_4_helium_api, model_gemini_4_hydrogen_api. Missi
 | `model` | `gemma4:e2b` | `7fbdbf8f5e45a75b...` | Q4_K_M | 0.32.3 | Apple M3 | 280 | complete |
 | `model_claude_haiku_5_5_or_api` | `anthropic/claude-haiku-5.5` | `not content-addressable` | undisclosed |  | AMD Ryzen 7 7700X 8-Core | 280 | complete |
 | `model_deepseek_v4_1_flash_or_api` | `deepseek/deepseek-v4.1-flash` | `not content-addressable` | undisclosed |  | AMD Ryzen 7 7700X 8-Core | 280 | complete |
-| `model_gemini_4_helium_api` | `gemini-4-helium` | `not content-addressable` | undisclosed |  | AMD Ryzen 7 7700X 8-Core | 15 | incomplete |
 | `model_gemini_4_helium_or_api` | `google/gemini-helium` | `not content-addressable` | undisclosed |  | AMD Ryzen 7 7700X 8-Core | 280 | complete |
-| `model_gemini_4_hydrogen_api` | `gemini-4-hydrogen` | `not content-addressable` | undisclosed |  | AMD Ryzen 7 7700X 8-Core | 14 | incomplete |
 | `model_gemma4_e2b_ollama0324` | `gemma4:e2b` | `7fbdbf8f5e45a75b...` | Q4_K_M | 0.32.4 | Apple M3 | 280 | complete |
 | `model_gemma4_e4b_x86` | `gemma4:e4b` | `c6eb396dbd5992bb...` | Q4_K_M | 0.32.4 | Intel Core i5-10400 | 280 | complete |
 | `model_gemma4_e4b_zen3` | `gemma4:e4b` | `c6eb396dbd5992bb...` | Q4_K_M | 0.33.2 | AMD Ryzen 7 7700X 8-Core | 280 | complete |
@@ -80,9 +76,7 @@ Incomplete run(s): model_gemini_4_helium_api, model_gemini_4_hydrogen_api. Missi
 | `model` | 0.800 | 0.630 | 0.155 | 0.025 | 0.000 |
 | `model_claude_haiku_5_5_or_api` | 0.000 | 0.000 | 1.000 | 0.535 | 0.000 |
 | `model_deepseek_v4_1_flash_or_api` | 0.000 | 0.000 | 1.000 | 0.970 | 0.000 |
-| `model_gemini_4_helium_api` | 0.067 | 0.000 | 0.933 | 0.867 | 0.000 |
 | `model_gemini_4_helium_or_api` | 0.050 | 0.000 | 0.945 | 0.900 | 0.000 |
-| `model_gemini_4_hydrogen_api` | 0.000 | 0.000 | 1.000 | 1.000 | 0.000 |
 | `model_gemma4_e2b_ollama0324` | 0.805 | 0.640 | 0.150 | 0.020 | 0.000 |
 | `model_gemma4_e4b_x86` | 0.560 | 0.140 | 0.420 | 0.140 | 0.000 |
 | `model_gemma4_e4b_zen3` | 0.565 | 0.130 | 0.405 | 0.145 | 0.000 |
@@ -106,9 +100,7 @@ Incomplete run(s): model_gemini_4_helium_api, model_gemini_4_hydrogen_api. Missi
 | `model` | 0.690 | 0.645 | 0.180 | 0.000 | 0.950 | 1.000 |
 | `model_claude_haiku_5_5_or_api` | 0.000 | — | 0.000 | 0.000 | 0.000 | — |
 | `model_deepseek_v4_1_flash_or_api` | 0.000 | — | 0.000 | 0.000 | 0.000 | — |
-| `model_gemini_4_helium_api` | 0.000 | 1.000 | 0.000 | 0.000 | 0.143 | 1.000 |
 | `model_gemini_4_helium_or_api` | 0.000 | 0.545 | 0.000 | 0.000 | 0.100 | 1.000 |
-| `model_gemini_4_hydrogen_api` | 0.000 | — | 0.000 | 0.000 | 0.000 | — |
 | `model_gemma4_e2b_ollama0324` | 0.700 | 0.647 | 0.180 | 0.000 | 0.950 | 1.000 |
 | `model_gemma4_e4b_x86` | 0.160 | 0.569 | 0.040 | 0.000 | 0.960 | 1.000 |
 | `model_gemma4_e4b_zen3` | 0.190 | 0.571 | 0.040 | 0.000 | 0.980 | 1.000 |

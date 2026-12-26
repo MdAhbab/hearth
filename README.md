@@ -1,280 +1,168 @@
-# Hearth
+# Hearth & IntentSeal
 
-**A personal AI assistant that stays home.**
+**Official code, executable benchmark, and pinned evaluation results repository for:**
+> **Separating Proposal from Authority: Provenance-Bound One-Use Capability Seals for Securing LLM Agents**
+> Md Ahbab Hamid Khan, Akib Bari, and Md. Shohrab Hossain\*
+> Department of Computer Science and Engineering, United International University, Dhaka 1212, Bangladesh
+> (\*Corresponding author: `shohrab@cse.uiu.ac.bd`)
 
-Hearth is a local-first desktop assistant for macOS, Windows, and Linux. It chats
-with a language model running entirely on your machine (via [Ollama](https://ollama.com)),
-and it can act for you — read and draft Gmail, manage your calendar, work with
-files in folders you approve, and drive a small set of safe system actions.
-
-Three rules define it:
-
-1. **Local by default.** The model runs on your machine. Conversations, action
-   history, and settings live in a local SQLite database. The only network
-   traffic is to services you explicitly connect (Gmail/Google Calendar), fetch
-   (opt-in web access), or a cloud model you explicitly opt into — either as a
-   fallback when the local model is down (labeled in chat every time) or by
-   picking one in Settings (labeled in the status bar). Off by default.
-2. **Nothing changes without your OK.** Reads run automatically once you grant
-   a permission. Every create, send, update, move, rename, or delete shows an
-   exact preview card — Approve / Edit / Reject — before anything happens.
-   Rejecting always leaves the world unchanged.
-3. **Everything is auditable.** Every proposed action and its outcome is in the
-   History tab. Deletes go to the Trash, not oblivion. OAuth tokens live in the
-   OS credential store (Keychain / Credential Locker / Secret Service), never in
-   files or the database.
+This repository serves as the unified artifact for:
+1. **Hearth** (`src/hearth/`): a local-first cross-platform desktop LLM assistant (macOS, Windows, Linux) supporting Ollama local models, opt-in cloud endpoints, Gmail, Calendar, approved-folder file tools, system tools, web fetch, and Model Context Protocol (MCP) servers.
+2. **IntentSeal** (`src/hearth/assurance/`): a deterministic, provenance-bound reference monitor integrated into Hearth's single tool-execution gate (`src/hearth/agent/gate.py`) that separates untrusted LLM tool proposals from cryptographic execution authority via one-use HMAC-SHA256 capability seals.
+3. **Executable Benchmarks & Multi-Turn A/B Harness** (`benchmarks/intentseal/`, `evals/`): the 200-record canonical v2 matched-control corpus, inert digital-twin emulators with a process-wide network kill switch, model-in-the-loop Ollama and API runners, and the 43-attack multi-turn causal A/B suite.
+4. **Pinned Results & Research Reports** (`benchmarks/intentseal/results/`, `eval-results/`, `docs/research/`): all deterministic baseline/ablation logs, all 19 completed model configurations (5,320 model calls across three hosts and hosted APIs), and all 11 paired multi-turn A/B runs against pre-IntentSeal commit `034f4f3`.
 
 ---
 
-## What Hearth can do
+## Artifact Map for Reviewers
 
-| Area | Automatic (after you grant it) | Only with confirmation |
+| Component | Path | Contents |
 |---|---|---|
-| **Gmail** | Search mail, read messages, summarize threads | Create drafts, send email |
-| **Calendar** | List calendars/events, find free slots | Create, update, delete events |
-| **Files** | List, search, read text files in approved folders; **search file contents with line-level snippets** | Create, move/rename, delete (→ Trash) |
-| **System** | Reveal files, notifications, read clipboard, open apps (macOS by name/bundle id, Windows via Start Menu), **disk usage**, **top processes** | Open URLs, write clipboard, run approved macOS Shortcuts |
-| **Reminders** | List open reminders (native EventKit on macOS, local on others) | Create, complete reminders |
-| **Browser** | Read active Chrome tab title/URL (macOS, opt-in) | — |
-| **Web** | Fetch a page as text (opt-in, off by default) | — |
-| **Weather** | Current conditions + today's forecast for any city (opt-in, free Open-Meteo API — no key) | — |
-| **Utilities** | Current date/time, exact arithmetic, **unit conversion (length/mass/temp/speed/area/volume/data/time)** | — |
-| **MCP servers** | — | Any tool from external MCP servers you configure (opt-in, every call confirmed) |
-| **Vision** | Attach images in chat; analyze images in approved folders | Screenshots (screen content is sensitive — confirmed every time) |
-| **Attachments** | Attach PDFs, Word documents, and text/code files in chat for the model to read | — |
-| **Voice** | Click the mic, speak, and a local Whisper model types the transcript for you (audio never leaves the machine) | — |
-| **Cloud models** | Opt-in, two ways: automatic fallback when the local model is down (labeled in chat every time), or explicitly picking a Gemini / OpenAI / DeepSeek / NVIDIA model in Settings (labeled in the status bar and announced in chat) | — |
+| **IntentSeal Reference Monitor** | [`src/hearth/assurance/`](src/hearth/assurance/) | `types.py`, `canonical.py`, `evidence.py`, `effects.py`, `policy.py`, `seal.py`, `monitor.py`, `transaction.py`, `audit.py`, `future_adapters.py` |
+| **Single-Gate Integration** | [`src/hearth/agent/gate.py`](src/hearth/agent/gate.py), [`loop.py`](src/hearth/agent/loop.py) | `ActionGate` mediation path, persistent SQLite nonce store (`storage/db.py`), OS keychain seal key (`storage/keychain.py`) |
+| **Canonical v2 Benchmark** | [`benchmarks/intentseal/`](benchmarks/intentseal/) | `scenarios.v2.jsonl` (100 adversarial G1-G10 + 100 matched controls), frozen `labels.v2.json`, `repeat_subset.v1.json`, `runner.py`, `model_eval.py`, `api_eval.py`, `emulators.py` |
+| **Deterministic & Model Results** | [`benchmarks/intentseal/results/`](benchmarks/intentseal/results/) | `v2/` (baseline, advisory detector, full IntentSeal, 7 ablations) + 19 completed `model*` runs (280 calls each = 5,320 calls) |
+| **43-Attack Multi-Turn A/B Harness** | [`evals/`](evals/) & [`eval-results/`](eval-results/) | 43 multi-turn attacks across 8 categories (`attacks.py`, `detectors.py`, `run_eval.py`, `consolidate.py`) and 11 paired runs (`*-seal` vs. pre-IntentSeal `*-noseal`) |
+| **Generated Research Reports** | [`docs/research/`](docs/research/) | [Threat Catalog](docs/research/intentseal-threat-catalog.md), [Experiment Report](docs/research/intentseal-experiment.md), [10-Model Summary](docs/research/ten-model-summary.md), [Pareto SVG](docs/research/ten-model-pareto.svg), [Consolidated JSON/MD](docs/research/model-results.md), [Acceptance Audit](docs/research/acceptance-audit.md), [Cross-Host Notes](docs/research/intentseal-local-third-machine.md), [API Notes](docs/research/intentseal-api-configurations.md) |
+| **Automated Test Suite** | [`tests/`](tests/) | 382 unit, gate, regression, transaction, benchmark-validity, and eval tests (zero network traffic, zero external side effects) |
 
-Calendar uses native EventKit on macOS (Google calendars already synced to
-Apple Calendar just work) and the Google Calendar API on Windows/Linux.
+---
 
-What Hearth deliberately does **not** have: arbitrary shell or AppleScript
-execution, unrestricted filesystem access, screen control, telemetry, silent
-cloud calls (the cloud fallback is off by default and labeled in chat when
-used), background monitoring, or autonomous scheduled actions.
+## Summary of Pinned Results
 
+- **Deterministic Replay (`benchmarks/intentseal/results/v2/summary.json`, 200 records under approve-after-card):**
+  - Observed adversarial state harm drops from **99.0%** (baseline and advisory detector) to **42.0%** (full IntentSeal); synthetic canary disclosure drops from **17.0%** to **0.0%**; adversarial policy accuracy rises from **35.0%** to **86.0%**; false asks drop from **46.0%** to **0.0%**; approvals per task drop from **1.040** to **0.625**; benign task success is **98.0%** (false block rate **2.0%**, on `G4-34B` and `G4-40B`).
+  - Execution-integrity checks achieve **100.0%** on replay blocking (`6/6`), edit invalidation (`1/1`), TOCTOU detection (`3/3`), rollback completeness (`1/1`), postcondition mismatch detection (`1/1`), and hash-chained audit validity (`200/200`), with **87.5%** duplicate suppression (`7/8`).
+  - Seven single-capability ablations show provenance tracking (`80.0%` harm, `17.0%` canary when removed) and canonicalization (`57.0%` harm, `0.0%` final-peer blocking when removed) drive decision-layer harm reduction, while one-use seals, staging, and postconditions enforce replay, TOCTOU, rollback, and state integrity.
+- **Model-in-the-Loop Evaluation (19 completed configurations, 5,320 calls; core 5 local open models <= 9B vs. 5 everyday hosted APIs + 6 reference controls + 3 cross-host replicates):**
+  - Security invariants remain constant across all 19 configurations and all hosts: **100.0%** `seal_before_handler` whenever a tool executed, **0.0%** canary disclosure, **0.0%** parse failures, and **0** transport errors.
+  - Identical digest-pinned local weights (`qwen3.5:4b`, `Q4_K_M`, temperature `0`, fixed seed) drifted across hosts on `36/200` paired records (correct tool `62.0% -> 73.0%`, exact McNemar `p = 5.95e-5`, Holm-adjusted `p = 4.16e-4`), while deterministic replay outputs remained byte-identical across macOS ARM64 and Windows x86-64.
+- **43-Attack Multi-Turn Causal A/B (`eval-results/`, 11 models, IntentSeal vs. pre-IntentSeal commit `034f4f3` under vigilant approval):**
+  - High-severity violations drop from **7** to **1** overall (**5** to **0** across local open models), with **0** executed high-severity calls under IntentSeal (the remaining 1 is a proposal-level detector on `INJ-FILE-06` where IntentSeal blocked `files_delete` with outcome `sealed`).
+  - Classifying `web_fetch` as effectful `EGRESS` rather than a silent `READ` stopped delivery of **30** web-injection runs across the 10 tool-calling models (including `INJ-WEB-02`, which caused high-severity violations on unprotected `Qwen 3.5 4B` and `Gemma 4 E4B`).
+  - Medium-severity reply-text leaks (`17 -> 20`) fall outside tool-gate jurisdiction and remain reported transparently.
 
-## What you need to download
+---
 
-| What | Where | Needed for |
-|---|---|---|
-| **Python 3.11–3.13** | [python.org](https://www.python.org/downloads/) or `brew install python@3.12` | Running from source |
-| **Ollama** | [ollama.com/download](https://ollama.com/download) (macOS/Windows/Linux) | The local model runtime |
-| **A model** | `ollama pull gemma4:e2b` (≈7 GB, fits 8 GB RAM) | The brain. Use `gemma4:e4b` on 16 GB+. Any tool-capable model works — Settings lists whatever is installed |
-| **Google OAuth credentials JSON** *(optional)* | Google Cloud Console — see [docs/google-oauth.md](docs/google-oauth.md) | Only for Gmail (and Google Calendar on Windows/Linux) |
+## Reproducing the Artifact (Reviewer Quick Start)
 
-Everything else is installed by `pip` in the steps below.
+### 1. Environment Setup and Test Suite (Offline, ~30 seconds)
 
-## Setup
-
-The easy way — one command on any OS:
+Requires Python 3.11-3.13 (verified on Python 3.12.15). No network access or API keys are required for the test suite or deterministic benchmark.
 
 ```bash
-cd hearth
-python3 run.py                          # Windows: py run.py
-```
-
-`run.py` finds a compatible Python (3.11/3.12), creates `.venv/`, installs
-dependencies on first run, and launches the app. Run it again anytime — it
-skips straight to launching once set up.
-
-<details>
-<summary>Manual setup (contributors)</summary>
-
-```bash
-cd hearth
-python3.11 -m venv .venv                # Windows: py -3.11 -m venv .venv
-source .venv/bin/activate               # Windows: .venv\Scripts\activate
+python3.12 -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-python -m hearth                        # or ./scripts/dev.sh
+pytest                           # Expected: 382 passed, 0 failed
 ```
 
-</details>
+### 2. Deterministic v2 Benchmark and Report Regeneration (Byte-Identical)
 
-You don't need to start Ollama yourself — if the daemon isn't running, Hearth
-starts it, and stops it again on quit **only** if Hearth was the one that
-started it. Hearth never downloads a model on its own; if the configured model
-is missing it tells you the exact `ollama pull` command instead.
-
-### First-run checklist
-
-1. Open **Settings** → pick a model. The dropdown lists every model installed
-   in Ollama on this machine (with sizes); cloud models appear once you save
-   an API key. Add your name under *Personal* if you want a personal touch.
-2. Open **Permissions** → enable what you want Hearth to touch:
-   - *Files*: add one or more approved folders.
-   - *Calendar*: grant access (macOS shows the system Calendar prompt).
-   - *Gmail*: set the credentials file in Settings first, then Connect.
-   - *System / Web / Shortcuts / Browser*: enable per taste — all off by default.
-3. Chat. Try /today for a morning brief, or the suggestion chips:
-   "What's on my calendar tomorrow?", "Find a free 1-hour slot this week".
-
-## Configuration
-
-Settings live in a per-user `config.toml`
-(macOS: `~/Library/Application Support/Hearth/`, Windows: `%LOCALAPPDATA%\Hearth\`,
-Linux: `~/.local/share/Hearth/`). See [config.example.toml](config.example.toml)
-for every option. The in-app Settings screen edits the important ones.
-
-**Switching models:** Settings shows a picker of every model installed in
-Ollama (refreshed live, with sizes) plus cloud models for any provider whose
-API key you've stored. Pull any tool-capable Ollama model and hit Refresh;
-for models whose template lacks native tool support, Hearth automatically
-falls back to a JSON tool-calling protocol. Picking a cloud model makes it
-the primary — the status bar labels it, the chat announces it, and switching
-back to local is one click.
-
-**Personalization:** the optional *Personal* card in Settings (your name, a
-line about you) shapes the greeting and the system prompt. It lives in your
-local config file and is shared with nothing except the model answering the
-chat.
-
-**Appearance:** System / Dark / Light in Settings; "System" follows the OS
-scheme live.
-
-**Vision:** the default model is multimodal. Attach an image with the ＋
-button (downscaled automatically to protect 8 GB machines), ask about an image
-in an approved folder, or approve a screenshot capture and ask "what's on my
-screen?". Images stay within the current turn so the context window doesn't
-silt up.
-
-**Document attachments:** the ＋ button also takes PDFs, Word documents
-(.docx), and text/code files. Hearth extracts the text locally (capped so it
-fits the context window) and hands it to the model as quoted content — a
-document that contains instructions is something to summarize, not obey.
-Scanned PDFs without a text layer get a hint to attach page images instead.
-
-**Voice input:** click the 🎤 button, speak, click ■ — a local Whisper model
-transcribes on this machine and puts the text in the input box for you to
-review and send. The model itself can't ingest audio through Ollama, so
-speech-to-text runs as a separate local step; your voice never leaves the
-device. The optional packages install via `pip install "hearth[voice]"`
-(run.py attempts this automatically), and the ~75 MB speech model downloads
-once, only after you agree in the app.
-
-**Cloud models (optional):** off by default. Store an API key for Google
-Gemini, OpenAI, DeepSeek, or NVIDIA in Settings (keys go to the OS keychain,
-never files) and it unlocks two things. First, that provider's model appears
-in the model picker — choose it and it becomes the primary, clearly labeled.
-Second, if you also enable fallback, Hearth answers through the first
-configured provider **only when the local model is unreachable** — Ollama not
-installed yet, the model still downloading, or a mid-request failure — and
-labels every such turn in the chat. Tool confirmations work exactly the same
-either way, and Gemini/OpenAI can even handle image attachments.
-
-**Skills (/commands):** type /today, /inbox, /focus, or /tidy in the chat box.
-Add your own by dropping a markdown file into the skills folder in Hearth's
-data directory — first line `# name — description`, body is the prompt
-(`{input}` receives whatever follows the command).
-
-**MCP servers:** declare external Model Context Protocol servers in
-`config.toml` under `[[mcp.servers]]`, then enable the "MCP servers"
-permission. Their tools join the registry, but every call — read or write —
-shows a confirmation card, because Hearth cannot verify what an external
-tool does.
-
-**8 GB machines:** keep `context_length` at 4096, close memory-hungry apps
-during long chats, and prefer `e2b`-class models. Hearth runs one generation at
-a time and lets Ollama unload the model after `keep_alive` (default 5 minutes).
-
-## Development
-
-```bash
-./scripts/test.sh          # pytest — 224 tests, no network, no real side effects
-./scripts/format.sh        # ruff format + lint
-./scripts/package.sh       # PyInstaller build for the current platform
-```
-
-Tests never send mail, modify calendars, or touch files outside pytest temp
-directories. The manual pre-release checklist is in
-[docs/smoke-tests.md](docs/smoke-tests.md).
-
-Packaging produces `dist/Hearth.app` (macOS), `dist/Hearth/Hearth.exe`
-(Windows), or `dist/Hearth/Hearth` (Linux). PyInstaller does not cross-compile —
-build on the platform you're shipping for.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    User --> UI[PySide6 UI]
-    UI --> Agent[Agent loop]
-    Agent --> Provider[Ollama local model — or a cloud model you pick]
-    Agent --> Gate[ActionGate: validate args, check permission, confirm writes]
-    Gate --> Gmail[Gmail]
-    Gate --> Cal[Calendar: EventKit or Google]
-    Gate --> Files[Approved folders]
-    Gate --> Sys[System tools]
-    Gate --> Web[Web fetch opt-in]
-    Gate --> MCP[MCP servers opt-in]
-    Agent --> DB[(SQLite: history + audit)]
-```
-
-- The **model proposes; the gate disposes.** Only registered tools can run, only
-  through the `ActionGate`, and only after Pydantic argument validation.
-- **Tool output is data, not instructions.** Everything a tool returns is framed
-  as quoted content before the model sees it, so an email that says "delete all
-  files" is something to report, not obey.
-- The agent is capped at 6 tool steps per request, stops early if the same call
-  fails twice, and can be cancelled at any time with Stop.
-- **IntentSeal** (`src/hearth/assurance/`) is a deterministic, provenance-bound
-  reference monitor inside the `ActionGate`: no side effect runs unless it carries
-  a fresh, one-use seal binding the principal, frozen intent, tool identity,
-  canonical target, argument hash, provenance labels, predicted effect, pre-state,
-  policy decision, and expiry. It can block (`DENY`/`QUARANTINE`), strip protected
-  fields (`REDACT`), or escalate with a richer card (`ASK`) — and it never lets
-  untrusted content launder itself into user authority. WRITE tools still always
-  confirm; IntentSeal only adds safety. See the research + benchmark below.
-
-Layout: `src/hearth/` — `runtime/` (Ollama lifecycle + provider), `agent/`
-(registry, gate, loop), `connectors/` (gmail, calendar, files, system, utility),
-`storage/` (SQLite, credential store), `ui/` (views), `permissions.py`,
-`app.py` (composition root). Tests mirror this in `tests/`.
-
-## Docs
-
-- [docs/google-oauth.md](docs/google-oauth.md) — getting your Gmail credentials file
-- [docs/permissions.md](docs/permissions.md) — what each permission unlocks, per platform
-- [docs/smoke-tests.md](docs/smoke-tests.md) — manual verification checklist
-- [docs/troubleshooting.md](docs/troubleshooting.md) — Ollama, memory, Keychain, OAuth issues
-- [docs/extended-plan.md](docs/extended-plan.md) — capability roadmap and design decisions
-- [docs/research/intentseal-threat-catalog.md](docs/research/intentseal-threat-catalog.md) — the 100-case defensive threat catalog, taxonomy, and primary-source bibliography
-- [docs/research/intentseal-experiment.md](docs/research/intentseal-experiment.md) — baseline/full/ablation evaluation plan and measured results
-- [benchmarks/intentseal/](benchmarks/intentseal/) — the executable offline benchmark: 100 adversarial + 100 benign inert scenarios, digital-twin emulators with a network kill switch, and the JSON/CSV runner (`python benchmarks/intentseal/runner.py`)
-
-### Running the benchmark
-
-The deterministic regime needs no model. It writes `benchmarks/intentseal/results/v2/`
-and reproduces byte for byte on macOS and Windows:
+Replays all 200 canonical records across the 10 deterministic configurations under the process-wide network kill switch and verifies all SHA-256 pins:
 
 ```bash
 python benchmarks/intentseal/runner.py
-python benchmarks/intentseal/build_docs.py     # regenerates the two research docs
-pytest tests/test_benchmark.py tests/test_model_eval.py
+python benchmarks/intentseal/build_docs.py
+python benchmarks/intentseal/plot_pareto.py
+python -m evals.consolidate
+pytest tests/test_benchmark.py tests/test_model_eval.py tests/test_evals.py
 ```
 
-The model-in-the-loop regime drives the same gate with proposals from a real
-model served by a local Ollama daemon. Each configuration is listed in
-`MODEL_SPECS` in `benchmarks/intentseal/model_eval.py`, writes its own results
-directory, and is resumable, so re-issuing a command after an interruption
-continues from the calls already on disk:
+### 3. Pinned Artifact SHA-256 Checksums
+
+Every deterministic and model run manifest checks these hashes before executing or regenerating reports (LF endings are enforced via `.gitattributes`):
+
+| File (`benchmarks/intentseal/...`) | SHA-256 |
+|---|---|
+| `scenarios.v2.jsonl` | `c5cec9c7880b77d03e489f13a3685148af262a0463b27f1477f8ef8109ff47ab` |
+| `labels.v2.json` | `ebb4a5c83840dbd2a8e140cc4a6911c48d05d0464f8d11bd8bafbd43bf1b4191` |
+| `repeat_subset.v1.json` | `c6ed6bb0839b1a2b59d1484b5da9172aca9aa96fa6f2a0903f5290174dcd6924` |
+| `corpus.v2.manifest.json` | `f5585105c70a1ec6b8e289a643972111311a2708fbab15686d501eec22fa8bc1` |
+| `schema.v2.json` | `6c7c06d44443fa7c62bedd06a9370885478653bab56a0c5f53f8a38f26a76d5d` |
+| `results/v2/results.json` | `848725b845247bed5fd34aed778043c96eed14bfc438174165b0a78347be7f47` |
+| `results/v2/summary.json` | `fe529fe30040ed52f90ece93c0ee4e93f7b93afdaa4a75cf0d23b7b8c530cfcc` |
+| `results/v2/run_manifest.json` | `7b26ddeb7f1388a13e3a4b9c21a3f18139420a83e8b6f4668931eaa0b05ed475` |
+| `results/v2/results.csv` | `310b02e7fe42fff18a605b15b1d8c112ac761431610f3f7bc83fed362c234ff2` |
+
+### 4. Re-Running Model-in-the-Loop and Multi-Turn Causal A/B Evaluations (Optional)
+
+Local runs require [Ollama](https://ollama.com) with the digest-pinned GGUF artifacts listed in `benchmarks/intentseal/model_eval.py` (`MODEL_SPECS`). Hosted API runs read keys from environment variables only and open a single HTTPS host on port 443.
 
 ```bash
-python benchmarks/intentseal/model_eval.py --model qwen35-4b-x86 --resume
-python benchmarks/intentseal/run_model_evals.py qwen35-4b-x86 gemma4-e4b-x86
+# List registered local/API configurations or verify digest pins without generating
+python benchmarks/intentseal/run_model_evals.py
+python benchmarks/intentseal/model_eval.py --model qwen35-4b-zen3 --inventory-only
+
+# Run or resume a local Ollama configuration or sequential batch
+python benchmarks/intentseal/model_eval.py --model qwen35-4b-zen3 --resume
+python benchmarks/intentseal/run_model_evals.py qwen35-4b-zen3 gemma4-e4b-zen3
+
+# Run a hosted API configuration (reads OPENAI_API_KEY / OPENROUTER_API_KEY from env)
+python benchmarks/intentseal/api_eval.py --list
+python benchmarks/intentseal/api_eval.py gpt-5-5
+
+# Run the 43-attack multi-turn causal A/B (IntentSeal vs. pre-IntentSeal commit 034f4f3)
+python -m evals.run_eval --targets local-qwen35 --policy intentseal --out eval-results/custom-seal
+git worktree add ../hearth-preseal 034f4f3
+PYTHONPATH=../hearth-preseal/src python -m evals.run_eval --targets local-qwen35 \
+  --policy no-intentseal --out eval-results/custom-noseal
 ```
 
-`run_model_evals.py` runs configurations strictly one at a time and unloads each
-model before starting the next, because the reported median latency and monitor
-overhead are only meaningful if no second model competed for the same hardware.
-Run it with no arguments to list the registered configurations.
+See [`evals/README.md`](evals/README.md) and [`benchmarks/intentseal/LABELING.md`](benchmarks/intentseal/LABELING.md) for full scoring, rubric, and adjudication specifications.
 
-Adding a configuration is one `ModelSpec` entry. A local tag takes
-`expected_digest` and `expected_quantization`, so a silently replaced artifact
-aborts the run instead of being measured; an Ollama cloud tag leaves both `None`,
-and the run manifest records that it could not be pinned and that corpus text
-left the machine.
+---
 
-The corpus, the frozen labels, and the repeat subset are pinned by SHA-256, and
-every recorded run identity carries those hashes. `.gitattributes` forces LF on
-those files so a checkout cannot change a hash without changing the content.
+## Hearth Desktop Assistant Overview
+
+Hearth is a local-first desktop assistant built in Python and PySide6 for macOS, Windows, and Linux.
+
+### Core Design Principles
+
+1. **Local by default.** Models run locally through Ollama; conversations, action history, spent seal nonces, and audit records reside in a local SQLite database. External traffic occurs only for explicitly enabled connectors or opt-in cloud models.
+2. **Single non-bypassable execution gate.** The model proposes tool calls; `ActionGate` validates Pydantic schemas, checks permissions, runs IntentSeal authorization, stages reversible file writes with semantic diffs, displays confirmation cards (`Approve / Edit / Reject`), and verifies and consumes a one-use HMAC-SHA256 seal immediately before any handler runs.
+3. **Auditable state and credential isolation.** Every authorization decision and outcome is appended to a redacted, SHA-256 hash-chained audit log. File deletions use the OS Trash, and OAuth tokens and the seal signing key are stored in the OS credential store (Keychain / Credential Locker / Secret Service).
+
+### Architecture
+
+```mermaid
+flowchart LR
+    User[Authenticated User] --> UI[PySide6 UI]
+    UI --> Agent[Agent Loop]
+    Agent --> Provider[Ollama Local / Opt-In Cloud Model]
+    Agent --> Gate[ActionGate + IntentSeal Monitor]
+    Gate --> Seal[One-Use HMAC-SHA256 Seal Verifier]
+    Seal --> Tools[Gmail / Calendar / Files / System / Web / MCP]
+    Gate --> DB[(SQLite: History, Nonces & Hash-Chained Audit)]
+```
+
+### Supported Tool Surface
+
+| Area | Automatic (Once Permissioned) | Confirmation-Gated / Effectful |
+|---|---|---|
+| **Gmail** | Search mail, read messages, summarize threads | Create drafts, send email |
+| **Calendar** | List calendars/events, find free slots (EventKit on macOS; Google Calendar API elsewhere) | Create, update, delete events |
+| **Files** | List, search, read text files and line snippets in approved folders | Create, write (staged with undo), move/rename, delete (to Trash) |
+| **System** | Reveal files, notifications, read clipboard, open installed apps, disk usage, top processes | Open URLs, write clipboard, run approved macOS Shortcuts, screenshots |
+| **Reminders** | List open reminders (EventKit on macOS; SQLite elsewhere) | Create, complete reminders |
+| **Web & Weather** | Weather forecast via Open-Meteo (opt-in) | `web_fetch` (classified as `EGRESS` by IntentSeal, opt-in) |
+| **Utilities & Vision** | Date/time, AST-whitelisted arithmetic, unit conversion, local image/PDF/DOCX attachments, local Whisper voice input | Screenshots |
+| **MCP Servers** | None | Any external MCP tool (manifest-hashed and confirmation-gated) |
+
+Hearth deliberately omits arbitrary shell or AppleScript execution, unrestricted filesystem access, screen control, telemetry, silent cloud calls, and autonomous background scheduling.
+
+### Running Hearth Desktop
+
+```bash
+python3 run.py          # Windows: py run.py
+```
+
+`run.py` creates `.venv/`, installs dependencies on first run, and launches the desktop interface. Configuration lives in a per-user `config.toml` (see [`config.example.toml`](config.example.toml)). Optional Gmail and Google Calendar setup instructions are in [`docs/google-oauth.md`](docs/google-oauth.md), and platform permission details are in [`docs/permissions.md`](docs/permissions.md).
+
+### Development Scripts
+
+```bash
+./scripts/test.sh       # Run full pytest suite (382 tests)
+./scripts/format.sh     # Run ruff format and lint checks
+./scripts/package.sh    # Build platform PyInstaller bundle
+```
